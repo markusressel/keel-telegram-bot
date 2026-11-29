@@ -338,6 +338,30 @@ keel-telegram-bot:
 
 `include`, `exclude` and `confirm` are shell patterns of entity ids.
 
+### BUSY Bar
+
+The firmware of a [BUSY Bar](https://busy.app), through its local API. The device needs no internet access: the
+bot compares the version of the device (`GET /api/status/firmware`) with the latest release of
+[busy-app/busybar-firmware](https://github.com/busy-app/busybar-firmware/releases) and announces a newer one.
+"Install" asks for a confirmation, then downloads the update package of the release for the hardware target of the
+device (`busybar-f22-update_signed-<version>.tgz`), uploads it (`POST /api/update`) and waits until the device has
+rebooted with the new version. The device checks the signature of the package.
+
+```yaml
+keel-telegram-bot:
+  updates:
+    busy_bar:
+      enabled: true
+      address: 192.168.5.109
+      # the API key of the device, better as KEEL_TELEGRAM_BOT_UPDATES_BUSY_BAR_TOKEN
+      token: ""
+      interval: 6h
+      install_timeout: 15m
+```
+
+The checks use the GitHub API without a token (60 requests per hour and address), one request per check and
+installation.
+
 ## Database
 
 The bot keeps a little state in a database: the Telegram messages of approval notifications (so their buttons

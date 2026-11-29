@@ -90,6 +90,15 @@ keel-telegram-bot:
         - "update.*_firmware"
       # maximum time an installation may take
       install_timeout: 30m
+    busy_bar:
+      # Whether to announce new firmware releases of a BUSY Bar
+      enabled: false
+      address: 192.168.5.109
+      # API key of the device, better set as the environment variable KEEL_TELEGRAM_BOT_UPDATES_BUSY_BAR_TOKEN
+      token: ""
+      interval: 6h
+      # maximum time from the upload until the device reports the new version
+      install_timeout: 15m
 
   # Prometheus exporter specific configuration options
   stats:
