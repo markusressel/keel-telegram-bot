@@ -28,6 +28,9 @@ NODE_FILTERS = "filters"
 
 NODE_HELM_CHARTS = "helm_charts"
 
+NODE_UPDATES = "updates"
+NODE_HOME_ASSISTANT = "home_assistant"
+
 NODE_STATS = "stats"
 NODE_ENABLED = "enabled"
 NODE_PORT = "port"
@@ -334,6 +337,64 @@ class Config(ConfigBase):
             "job_timeout"
         ],
         default="10m",
+        required=True,
+    )
+
+    HOME_ASSISTANT_ENABLED = BoolConfigEntry(
+        description="Whether to announce the update entities of Home Assistant and install them from Telegram",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, NODE_ENABLED],
+        default=False
+    )
+
+    HOME_ASSISTANT_URL = StringConfigEntry(
+        description="Base URL of Home Assistant",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "url"],
+        default=None,
+        example="http://home-assistant.home-assistant:8123",
+    )
+
+    HOME_ASSISTANT_TOKEN = StringConfigEntry(
+        description="Long-lived access token of a Home Assistant user that may call the update services",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "token"],
+        default=None,
+        secret=True,
+    )
+
+    HOME_ASSISTANT_INTERVAL = TimeDeltaConfigEntry(
+        description="Interval to check the update entities",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "interval"],
+        default="1h",
+        required=True,
+    )
+
+    HOME_ASSISTANT_INCLUDE = ListConfigEntry(
+        description="Entity ids to announce, shell patterns, all update entities if empty",
+        item_type=StringConfigEntry,
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "include"],
+        default=[],
+        example=["update.*_firmware"]
+    )
+
+    HOME_ASSISTANT_EXCLUDE = ListConfigEntry(
+        description="Entity ids to never announce, shell patterns",
+        item_type=StringConfigEntry,
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "exclude"],
+        default=[],
+        example=["update.home_assistant_*"]
+    )
+
+    HOME_ASSISTANT_CONFIRM = ListConfigEntry(
+        description="Entity ids whose \"Install\" asks for a confirmation first, shell patterns",
+        item_type=StringConfigEntry,
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "confirm"],
+        default=[],
+        example=["update.*_firmware"]
+    )
+
+    HOME_ASSISTANT_INSTALL_TIMEOUT = TimeDeltaConfigEntry(
+        description="Maximum time an installation may take",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "install_timeout"],
+        default="30m",
         required=True,
     )
 

@@ -312,6 +312,32 @@ announced again, a newer one is. The chat filters (`telegram.filters`) match aga
 `home_assistant/update.wled_firmware`. An approval of Keel's own workload waits for running installations, like it
 waits for Helm chart upgrades.
 
+### Home Assistant
+
+The [update entities](https://www.home-assistant.io/integrations/update/) of Home Assistant: integrations, HACS,
+the firmware of ESPHome, Shelly, WLED and other devices. An entity in the state "on" is announced. "Install" calls
+`update.install` and waits until the entity reports the new version, "Skip" calls `update.skip`, so Home Assistant
+shows the update as skipped too. Entities that cannot be installed from Home Assistant are announced with "Skip"
+only.
+
+```yaml
+keel-telegram-bot:
+  updates:
+    home_assistant:
+      enabled: true
+      url: http://home-assistant.home-assistant:8123
+      # a long-lived access token (profile, security), better as KEEL_TELEGRAM_BOT_UPDATES_HOME_ASSISTANT_TOKEN
+      token: ""
+      interval: 1h
+      include: []
+      exclude: []
+      confirm:
+        - "update.*_firmware"
+      install_timeout: 30m
+```
+
+`include`, `exclude` and `confirm` are shell patterns of entity ids.
+
 ## Database
 
 The bot keeps a little state in a database: the Telegram messages of approval notifications (so their buttons

@@ -19,6 +19,7 @@ from keel_telegram_bot.monitoring.helm_chart_monitor import HelmChartMonitor
 from keel_telegram_bot.monitoring.monitor import Monitor
 from keel_telegram_bot.monitoring.update_source_monitor import UpdateSourceMonitor
 from keel_telegram_bot.updates import UpdateSource
+from keel_telegram_bot.updates.home_assistant import HomeAssistantUpdateSource
 from keel_telegram_bot.webserver import WebsocketServer
 
 parent_dir = os.path.abspath(os.path.join(os.path.abspath(__file__), "..", ".."))
@@ -70,6 +71,16 @@ def main():
 
     # other things with updates to announce and install, see keel_telegram_bot.updates
     update_sources: List[UpdateSource] = []
+    if config.HOME_ASSISTANT_ENABLED.value:
+        update_sources.append(HomeAssistantUpdateSource(
+            url=config.HOME_ASSISTANT_URL.value,
+            token=config.HOME_ASSISTANT_TOKEN.value,
+            interval=config.HOME_ASSISTANT_INTERVAL.value,
+            include=config.HOME_ASSISTANT_INCLUDE.value,
+            exclude=config.HOME_ASSISTANT_EXCLUDE.value,
+            confirm=config.HOME_ASSISTANT_CONFIRM.value,
+            install_timeout=config.HOME_ASSISTANT_INSTALL_TIMEOUT.value,
+        ))
 
     bot = KeelTelegramBot(config, api_client, helm_chart_client, helm_chart_checker, helm_chart_state, store,
                           self_pod, update_sources)

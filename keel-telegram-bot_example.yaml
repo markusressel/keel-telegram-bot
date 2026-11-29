@@ -72,6 +72,25 @@ keel-telegram-bot:
     # Maximum time to wait for the helm-controller install job after an upgrade
     job_timeout: 10m
 
+  # other things with updates to announce and install from Telegram (see "Update sources" in the README)
+  updates:
+    home_assistant:
+      # Whether to announce the update entities of Home Assistant
+      enabled: false
+      url: http://home-assistant.home-assistant:8123
+      # long-lived access token, better set as the environment variable KEEL_TELEGRAM_BOT_UPDATES_HOME_ASSISTANT_TOKEN
+      token: ""
+      interval: 1h
+      # entity ids (shell patterns) to announce, all update entities if empty
+      include: []
+      # entity ids (shell patterns) to never announce
+      exclude: []
+      # entity ids (shell patterns) whose "Install" asks for a confirmation first
+      confirm:
+        - "update.*_firmware"
+      # maximum time an installation may take
+      install_timeout: 30m
+
   # Prometheus exporter specific configuration options
   stats:
     # Whether to enable the Prometheus exporter
