@@ -39,6 +39,13 @@ BUTTON_DATA_HELM_IGNORE_PREFIX = "hi:"
 # into the callback data, then it is taken from the remembered approval message or the text of the message
 BUTTON_DATA_POLL = "p"
 BUTTON_DATA_POLL_PREFIX = "p:"
+# buttons of update source notifications (keel_telegram_bot.updates), the update is taken from the remembered
+# message: install, skip, confirm the installation, cancel the confirmation
+BUTTON_DATA_UPDATE_PREFIX = "u:"
+BUTTON_DATA_UPDATE_INSTALL = "u:i"
+BUTTON_DATA_UPDATE_SKIP = "u:s"
+BUTTON_DATA_UPDATE_CONFIRM = "u:c"
+BUTTON_DATA_UPDATE_CANCEL = "u:x"
 
 # webserver
 ENDPOINT_WEBHOOK = "/"
