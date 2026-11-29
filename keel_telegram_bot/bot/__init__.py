@@ -20,6 +20,7 @@ from keel_telegram_bot.db import ApprovalMessage, Store, DeferredApproval, DEFER
     DEFERRAL_SOURCE_COMMAND
 from keel_telegram_bot.bot.permissions import CONFIG_ADMINS, CONFIGURED_CHAT_ID
 from keel_telegram_bot.bot.reply_keyboard_handler import ReplyKeyboardHandler
+from keel_telegram_bot.bot.updates import UpdateNotifier
 from keel_telegram_bot.client.api_client import KeelApiClient
 from keel_telegram_bot.client.approval import Approval
 from keel_telegram_bot.client.poll_result import PollBusyError, PollNotWatchedError, PollResult, \
@@ -36,6 +37,7 @@ from keel_telegram_bot.helm.index import ChartVersion, HelmChartUpdate
 from keel_telegram_bot.helm.state import HelmChartState
 from keel_telegram_bot.helm.version import SemVer, get_update_level
 from keel_telegram_bot.stats import *
+from keel_telegram_bot.updates import UpdateSource
 from keel_telegram_bot.util import send_message, approval_to_str, approval_signature, resource_to_str, approval_button_data, parse_approval_button_data, \
     tracked_image_to_str, helm_chart_update_to_str, helm_chart_check_result_to_str, \
     helm_chart_auto_upgrade_to_str, resource_identifier, poll_button_data, poll_results_to_str, image_repository, \
@@ -74,7 +76,8 @@ class KeelTelegramBot:
                  helm_chart_checker: Optional[HelmChartUpdateChecker] = None,
                  helm_chart_state: Optional[HelmChartState] = None,
                  store: Optional[Store] = None,
-                 self_pod: Optional[SelfPodClient] = None):
+                 self_pod: Optional[SelfPodClient] = None,
+                 update_sources: Optional[List[UpdateSource]] = None):
         """
         Creates an instance.
         :param config: configuration object
@@ -84,6 +87,7 @@ class KeelTelegramBot:
         :param store: persistent state (approval messages, announced approvals, running helm chart upgrades),
         None to remember it only until the next restart
         :param self_pod: reads the pod of the bot (and Keel), to tell which image Keel runs. None if unknown
+        :param update_sources: other things with updates to announce and install (keel_telegram_bot.updates)
         """
         self._config = config
         self._api_client = api_client
@@ -97,6 +101,8 @@ class KeelTelegramBot:
         self._running_polls = 0
         # whether the approvals of Keel's own workload were checked for stale offers since the start
         self._stale_check_done = False
+
+        self._updates = UpdateNotifier(self, update_sources or [])
 
         self._response_handler = ReplyKeyboardHandler()
 
@@ -174,6 +180,10 @@ class KeelTelegramBot:
     @property
     def bot(self):
         return self._app.bot
+
+    @property
+    def updates(self) -> UpdateNotifier:
+        return self._updates
 
     async def start(self):
         """
@@ -1196,6 +1206,10 @@ class KeelTelegramBot:
             await self._helm_chart_button_callback(update, context)
             return
 
+        if data.startswith(BUTTON_DATA_UPDATE_PREFIX):
+            await self._updates.on_button(update, context)
+            return
+
         if data == BUTTON_DATA_POLL or data.startswith(BUTTON_DATA_POLL_PREFIX):
             await self._poll_button_callback(update, context)
             return
@@ -1672,6 +1686,7 @@ class KeelTelegramBot:
                     work.append(text)
         if self._running_polls > 0:
             work.append("a poll")
+        work.extend(self._updates.running_installations())
         return work
 
     @staticmethod
@@ -1715,7 +1730,8 @@ class KeelTelegramBot:
 
     async def _on_work_finished(self):
         """
-        Called when a Helm chart upgrade or a poll is done: sends the deferred approvals if nothing else runs
+        Called when a Helm chart upgrade, a poll or an update installation is done: sends the deferred approvals if
+        nothing else runs
         """
         try:
             if len(self._work_in_progress()) == 0:

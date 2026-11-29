@@ -52,6 +52,39 @@ deferred_approvals = sa.Table(
     sa.Column("created_at", sa.DateTime, nullable=False),
 )
 
+# Telegram messages of pending updates of the update sources (keel_telegram_bot.updates)
+update_messages = sa.Table(
+    "update_messages", metadata,
+    sa.Column("chat_id", sa.BigInteger, primary_key=True, autoincrement=False),
+    sa.Column("message_id", sa.BigInteger, primary_key=True, autoincrement=False),
+    sa.Column("source", sa.String(32), nullable=False),
+    sa.Column("key", sa.String(1024), nullable=False),
+    sa.Column("version", sa.String(255), nullable=False),
+    sa.Column("title", sa.String(1024), nullable=False),
+    # "pending": the buttons are shown, "installing": an installation from Telegram runs
+    sa.Column("state", sa.String(16), nullable=False),
+    sa.Column("created_at", sa.DateTime, nullable=False),
+)
+
+# which version of an update was announced in which chat, so it is announced once only
+announced_updates = sa.Table(
+    "announced_updates", metadata,
+    sa.Column("source", sa.String(32), primary_key=True),
+    sa.Column("key", sa.String(1024), primary_key=True),
+    sa.Column("version", sa.String(255), primary_key=True),
+    sa.Column("chat_id", sa.BigInteger, primary_key=True, autoincrement=False),
+    sa.Column("announced_at", sa.DateTime, nullable=False),
+)
+
+# the version of an update that was skipped in Telegram, it is not announced again (a newer one is)
+skipped_updates = sa.Table(
+    "skipped_updates", metadata,
+    sa.Column("source", sa.String(32), primary_key=True),
+    sa.Column("key", sa.String(1024), primary_key=True),
+    sa.Column("version", sa.String(255), nullable=False),
+    sa.Column("skipped_at", sa.DateTime, nullable=False),
+)
+
 # small key/value facts about the database itself
 meta = sa.Table(
     "meta", metadata,

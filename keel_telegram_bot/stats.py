@@ -22,6 +22,7 @@ COMMAND_TIME_CHECK_HELM_CHARTS = COMMAND_TIME.labels(command=COMMAND_CHECK_HELM_
 WATCHER_TIME = Summary('watcher_processing_seconds', 'Time spent in a watcher', ['type'])
 APPROVAL_WATCHER_TIME = WATCHER_TIME.labels(type="approval")
 HELM_CHART_WATCHER_TIME = WATCHER_TIME.labels(type="helm_chart")
+# update sources use the label "update_<source name>"
 
 NEW_PENDING_APPROVAL_COUNTER = Counter('keel_new_pending_approval',
                                        'Counts new pending approvals recognized by this bot')
@@ -36,6 +37,10 @@ KEEL_POLL_COUNTER = Counter('keel_poll', 'Counts on-demand registry polls reques
 HELM_CHART_UPDATE_COUNTER = Counter('helm_chart_update', 'Counts helm chart update notifications sent by this bot')
 HELM_CHART_ACTION_COUNTER = Counter('helm_chart_action_counter',
                                     'Counts helm chart notification actions', ['action', 'name'])
+UPDATE_SOURCE_NOTIFICATION_COUNTER = Counter('update_source_notification',
+                                            'Counts update notifications of the update sources', ['source'])
+UPDATE_SOURCE_ACTION_COUNTER = Counter('update_source_action_counter',
+                                      'Counts actions on update notifications', ['action', 'source'])
 
 
 def get_metrics() -> List:

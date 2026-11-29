@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import sys
+from typing import List
 
 from container_app_conf.formatter.toml import TomlFormatter
 from prometheus_client import start_http_server
@@ -16,6 +17,8 @@ from keel_telegram_bot.helm.client import HelmChartClient
 from keel_telegram_bot.helm.state import HelmChartState
 from keel_telegram_bot.monitoring.helm_chart_monitor import HelmChartMonitor
 from keel_telegram_bot.monitoring.monitor import Monitor
+from keel_telegram_bot.monitoring.update_source_monitor import UpdateSourceMonitor
+from keel_telegram_bot.updates import UpdateSource
 from keel_telegram_bot.webserver import WebsocketServer
 
 parent_dir = os.path.abspath(os.path.join(os.path.abspath(__file__), "..", ".."))
@@ -65,14 +68,19 @@ def main():
     # the pod of Keel and the bot, to tell which image Keel runs (keel.self_identifier)
     self_pod = SelfPodClient() if config.KEEL_SELF_IDENTIFIER.value else None
 
+    # other things with updates to announce and install, see keel_telegram_bot.updates
+    update_sources: List[UpdateSource] = []
+
     bot = KeelTelegramBot(config, api_client, helm_chart_client, helm_chart_checker, helm_chart_state, store,
-                          self_pod)
+                          self_pod, update_sources)
     monitor = Monitor(config, api_client, bot, store)
     server = WebsocketServer(config, bot)
 
     monitors = [monitor]
     if helm_chart_checker is not None:
         monitors.append(HelmChartMonitor(config, helm_chart_checker, bot))
+    for source in bot.updates.sources:
+        monitors.append(UpdateSourceMonitor(source, bot.updates))
 
     async def start_bot_and_monitors():
         # the monitors send Telegram messages, so the bot has to be started first

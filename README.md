@@ -21,6 +21,8 @@
       with `POST /v1/poll`
 * [x] Updates of Keel itself: an approval waits for running Helm chart upgrades and polls, offers of the
       image that runs already are closed
+* [x] Update sources: other things with updates (f.ex. Home Assistant update entities, device firmware),
+      announced with "Install" and "Skip" buttons
 
 # How it works
 
@@ -295,12 +297,28 @@ To set the pod explicitly (f.ex. with `hostname` in the pod spec), pass it with 
             fieldPath: metadata.namespace
 ```
 
+## Update sources
+
+Besides Keel and HelmCharts, the bot can announce the updates of other things and install them on a button press.
+Each of them is an update source (`keel_telegram_bot/updates`, class `UpdateSource`) with its own check interval:
+
+* `check()` returns the pending updates: installed and latest version, release notes, whether the update can be
+  installed from Telegram and whether "Install" asks for a confirmation first.
+* `install()` installs one of them and reports the result, `skip()` is called when it is skipped.
+
+Every pending update gets one message per chat with "Install" and "Skip" buttons. The message is closed once the
+update is installed, skipped, replaced by a newer version, or not pending anymore. A skipped version is not
+announced again, a newer one is. The chat filters (`telegram.filters`) match against `<source>/<key>`, f.ex.
+`home_assistant/update.wled_firmware`. An approval of Keel's own workload waits for running installations, like it
+waits for Helm chart upgrades.
+
 ## Database
 
 The bot keeps a little state in a database: the Telegram messages of approval notifications (so their buttons
 follow the approval, also after a restart), which approval was announced in which chat (so an approval that
-appeared while the bot was down is announced afterwards, and none twice), running Helm chart upgrades and
-[deferred approvals](#deferred-approval) of Keel itself.
+appeared while the bot was down is announced afterwards, and none twice), running Helm chart upgrades,
+[deferred approvals](#deferred-approval) of Keel itself, and the messages, announcements and skipped versions of
+the [update sources](#update-sources).
 
 `database.url` is a [SQLAlchemy URL](https://docs.sqlalchemy.org/en/20/core/engines.html#database-urls):
 

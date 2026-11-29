@@ -3,7 +3,7 @@ import os
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Tuple
 
 import sqlalchemy as sa
 from alembic import command
@@ -12,7 +12,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.pool import StaticPool
 
 from keel_telegram_bot.db.tables import approval_messages, announced_approvals, helm_pending_upgrades, meta, \
-    deferred_approvals
+    deferred_approvals, update_messages, announced_updates, skipped_updates
 
 LOGGER = logging.getLogger(__name__)
 
@@ -62,6 +62,25 @@ class DeferredApproval:
     chat_id: int
     message_id: int
     source: str
+
+
+# states of an update message
+UPDATE_STATE_PENDING = "pending"
+UPDATE_STATE_INSTALLING = "installing"
+
+
+@dataclass
+class UpdateMessage:
+    """
+    A Telegram message of a pending update of an update source
+    """
+    chat_id: int
+    message_id: int
+    source: str
+    key: str
+    version: str
+    title: str
+    state: str = UPDATE_STATE_PENDING
 
 
 def _now() -> datetime:
@@ -289,3 +308,88 @@ class Store:
         return DeferredApproval(approval_id=row.approval_id, identifier=row.identifier, voter=row.voter,
                                 reason=row.reason, chat_id=row.chat_id, message_id=row.message_id,
                                 source=row.source)
+
+    # update sources
+
+    def add_update_message(self, message: UpdateMessage):
+        with self._lock, self._engine.begin() as conn:
+            conn.execute(sa.delete(update_messages).where(
+                update_messages.c.chat_id == message.chat_id,
+                update_messages.c.message_id == message.message_id))
+            conn.execute(sa.insert(update_messages).values(
+                chat_id=message.chat_id, message_id=message.message_id, source=message.source, key=message.key,
+                version=message.version, title=message.title, state=message.state, created_at=_now()))
+
+    def find_update_message(self, chat_id: int, message_id: int) -> Optional[UpdateMessage]:
+        with self._engine.connect() as conn:
+            row = conn.execute(sa.select(update_messages).where(
+                update_messages.c.chat_id == chat_id, update_messages.c.message_id == message_id)).first()
+        return self._to_update_message(row) if row else None
+
+    def update_messages(self, source: str) -> List[UpdateMessage]:
+        with self._engine.connect() as conn:
+            rows = conn.execute(sa.select(update_messages).where(update_messages.c.source == source)
+                                .order_by(update_messages.c.created_at)).all()
+        return [self._to_update_message(x) for x in rows]
+
+    def set_update_message_state(self, message: UpdateMessage, state: str) -> bool:
+        """
+        :return: False if the message is not known (anymore)
+        """
+        with self._lock, self._engine.begin() as conn:
+            result = conn.execute(sa.update(update_messages).where(
+                update_messages.c.chat_id == message.chat_id,
+                update_messages.c.message_id == message.message_id).values(state=state))
+        return result.rowcount > 0
+
+    def remove_update_message(self, message: UpdateMessage):
+        with self._lock, self._engine.begin() as conn:
+            conn.execute(sa.delete(update_messages).where(
+                update_messages.c.chat_id == message.chat_id,
+                update_messages.c.message_id == message.message_id))
+
+    def is_update_announced(self, source: str, key: str, version: str, chat_id: int) -> bool:
+        with self._engine.connect() as conn:
+            return conn.execute(sa.select(announced_updates.c.key).where(
+                announced_updates.c.source == source, announced_updates.c.key == key,
+                announced_updates.c.version == version, announced_updates.c.chat_id == chat_id)).first() is not None
+
+    def mark_update_announced(self, source: str, key: str, version: str, chat_id: int):
+        with self._lock, self._engine.begin() as conn:
+            known = conn.execute(sa.select(announced_updates.c.key).where(
+                announced_updates.c.source == source, announced_updates.c.key == key,
+                announced_updates.c.version == version, announced_updates.c.chat_id == chat_id)).first()
+            if known is None:
+                conn.execute(sa.insert(announced_updates).values(
+                    source=source, key=key, version=version, chat_id=chat_id, announced_at=_now()))
+
+    def forget_announced_updates_except(self, source: str, pending: Iterable[Tuple[str, str]]):
+        """
+        Forgets the announcements of a source, except those of the given (key, version) pairs
+        """
+        keep = set(pending)
+        with self._lock, self._engine.begin() as conn:
+            rows = conn.execute(sa.select(announced_updates.c.key, announced_updates.c.version).where(
+                announced_updates.c.source == source)).all()
+            for key, version in {(r.key, r.version) for r in rows} - keep:
+                conn.execute(sa.delete(announced_updates).where(
+                    announced_updates.c.source == source, announced_updates.c.key == key,
+                    announced_updates.c.version == version))
+
+    def skip_update(self, source: str, key: str, version: str):
+        with self._lock, self._engine.begin() as conn:
+            conn.execute(sa.delete(skipped_updates).where(
+                skipped_updates.c.source == source, skipped_updates.c.key == key))
+            conn.execute(sa.insert(skipped_updates).values(
+                source=source, key=key, version=version, skipped_at=_now()))
+
+    def is_update_skipped(self, source: str, key: str, version: str) -> bool:
+        with self._engine.connect() as conn:
+            return conn.execute(sa.select(skipped_updates.c.key).where(
+                skipped_updates.c.source == source, skipped_updates.c.key == key,
+                skipped_updates.c.version == version)).first() is not None
+
+    @staticmethod
+    def _to_update_message(row) -> UpdateMessage:
+        return UpdateMessage(chat_id=row.chat_id, message_id=row.message_id, source=row.source, key=row.key,
+                             version=row.version, title=row.title, state=row.state)
