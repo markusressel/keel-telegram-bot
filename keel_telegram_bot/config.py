@@ -30,6 +30,7 @@ NODE_HELM_CHARTS = "helm_charts"
 
 NODE_UPDATES = "updates"
 NODE_HOME_ASSISTANT = "home_assistant"
+NODE_BUSY_BAR = "busy_bar"
 
 NODE_STATS = "stats"
 NODE_ENABLED = "enabled"
@@ -395,6 +396,40 @@ class Config(ConfigBase):
         description="Maximum time an installation may take",
         key_path=[NODE_MAIN, NODE_UPDATES, NODE_HOME_ASSISTANT, "install_timeout"],
         default="30m",
+        required=True,
+    )
+
+    BUSY_BAR_ENABLED = BoolConfigEntry(
+        description="Whether to announce new firmware releases of a BUSY Bar and install them from Telegram",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_BUSY_BAR, NODE_ENABLED],
+        default=False
+    )
+
+    BUSY_BAR_ADDRESS = StringConfigEntry(
+        description="Host name or address of the BUSY Bar",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_BUSY_BAR, "address"],
+        default=None,
+        example="192.168.5.109",
+    )
+
+    BUSY_BAR_TOKEN = StringConfigEntry(
+        description="API key of the BUSY Bar (X-API-Token)",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_BUSY_BAR, "token"],
+        default=None,
+        secret=True,
+    )
+
+    BUSY_BAR_INTERVAL = TimeDeltaConfigEntry(
+        description="Interval to check for a new firmware release",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_BUSY_BAR, "interval"],
+        default="6h",
+        required=True,
+    )
+
+    BUSY_BAR_INSTALL_TIMEOUT = TimeDeltaConfigEntry(
+        description="Maximum time from the upload of the firmware until the BUSY Bar reports the new version",
+        key_path=[NODE_MAIN, NODE_UPDATES, NODE_BUSY_BAR, "install_timeout"],
+        default="15m",
         required=True,
     )
 

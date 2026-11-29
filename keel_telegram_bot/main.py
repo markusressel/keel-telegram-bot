@@ -19,6 +19,7 @@ from keel_telegram_bot.monitoring.helm_chart_monitor import HelmChartMonitor
 from keel_telegram_bot.monitoring.monitor import Monitor
 from keel_telegram_bot.monitoring.update_source_monitor import UpdateSourceMonitor
 from keel_telegram_bot.updates import UpdateSource
+from keel_telegram_bot.updates.busy_bar import BusyBarUpdateSource
 from keel_telegram_bot.updates.home_assistant import HomeAssistantUpdateSource
 from keel_telegram_bot.webserver import WebsocketServer
 
@@ -80,6 +81,13 @@ def main():
             exclude=config.HOME_ASSISTANT_EXCLUDE.value,
             confirm=config.HOME_ASSISTANT_CONFIRM.value,
             install_timeout=config.HOME_ASSISTANT_INSTALL_TIMEOUT.value,
+        ))
+    if config.BUSY_BAR_ENABLED.value:
+        update_sources.append(BusyBarUpdateSource(
+            address=config.BUSY_BAR_ADDRESS.value,
+            token=config.BUSY_BAR_TOKEN.value,
+            interval=config.BUSY_BAR_INTERVAL.value,
+            install_timeout=config.BUSY_BAR_INSTALL_TIMEOUT.value,
         ))
 
     bot = KeelTelegramBot(config, api_client, helm_chart_client, helm_chart_checker, helm_chart_state, store,
